@@ -4,8 +4,8 @@
 
 [ref](./ref-and-reactive.md)
 
-[使用shallowRef减少不必要的更新](./shallowRef.md)
+[使用 shallowRef](./shallowRef.md)
 
 [New in Vue 3.3](./whats-new-in-v3.3.md)
 
-[life is shore, use fetch](./use-fetch.md)
+[在 Vue 项目中使用 Fetch](./use-fetch.md)

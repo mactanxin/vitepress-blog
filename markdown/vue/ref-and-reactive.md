@@ -1,44 +1,37 @@
-# ref 
+# ref 和 reactive
 
-[官方文档](https://vuejs.org/api/reactivity-core.html)建议在`ref`中放入原始数据类型进行操作.
-
-在实际开发中, 其实也可以放入对象和数组, 比如:
+Vue 推荐用 `ref()` 声明组合式 API 中的响应式状态。参数可以是原始值，也可以是对象或数组。对象和数组会被深层转换为响应式对象。
 
 ```vue
 <script setup>
 import { ref } from 'vue'
 
 const users = ref(['zhangsan', 'lisi'])
-
 console.log(users.value)
 </script>
 ```
 
-主要原因是如果在开发过程中存在大量的`ref` 与 `reactive` 和 普通js对象并行, 就会加重"我现在操作的是否是ref对象"的心智负担.  
+统一用 `ref` 声明状态，可以减少在 `ref`、`reactive` 和普通对象之间切换时的判断。代价是在 JavaScript 和 TypeScript 中读写 `.value`。
 
-统一使用`ref`操作可以降低这种心智负担.(虽然我不喜欢`.value`的操作)
+`ref` 适合原始值，也适合需要整体替换的对象。`reactive` 只接受对象，且不能直接替换代理对象而保留原有响应式连接。
 
-优点: 
+## 在不同位置读取 ref
 
-1. 显示调用, 有明确的类型检查.
-2. 相比`reactive`的局限更少
-
-## 如何解决呢?
-
-在使用`watch`直接接受`ref`作为监听对象, 并在回调函数中返回解包后的值
+`watch` 可以直接监听 ref。回调参数是 ref 当前保存的值，不需要再读 `.value`。
 
 ```vue
 <script setup>
+import { ref, watch } from 'vue'
+
 const counter = ref(0)
 
 watch(counter, count => {
-  // 这时的 count 已经解包, 不再需要 `.value`
-  console.log(count) 
+  console.log(count)
 })
 </script>
 ```
 
-以及可以在模板中自动解包
+模板会自动解包顶层 ref：
 
 ```vue
 <template>
@@ -46,117 +39,117 @@ watch(counter, count => {
 </template>
 ```
 
-甚至可以用`reactive`再包一层:
+深层 `reactive` 对象的属性若是 ref，读取属性时会自动解包：
 
 ```vue
 <script setup>
+import { reactive, ref } from 'vue'
+
 const name = ref('zhangsan')
+const user = reactive({ name, age: 18 })
 
-const user = reactive({
-  name,
-  age: 18
-})
-
-// 这时可以操作 user.name, 不在需要 user.name.value
-user.name // zhangsan
+user.name // 'zhangsan'
+user.name = 'lisi' // 同时更新 name.value
 </script>
 ```
 
-## unref
-这个在业务组件用到的不太多,  功能性组件更多一点.
-因为可以在接收到一个未知类型的数据时候, 直接`unref(whatEverThisIs)`
+这个解包规则不适用于响应式数组的元素或 `Map` 等集合中的 ref。模板也只会自动解包顶层属性；例如 `object.id` 若是 ref，在表达式中仍是 ref。
 
-大概的实现就是
+## `unref`
+
+`unref()` 接受 ref 或普通值，并返回其内部值或原值。它适合参数类型为 `T | Ref<T>` 的工具函数；不要用 `any` 抹掉参数类型。
+
+其行为相当于：
+
 ```typescript
+import { isRef } from 'vue'
+import type { Ref } from 'vue'
+
 function unref<T>(r: Ref<T> | T): T {
   return isRef(r) ? r.value : r
 }
 ```
 
-实际使用的时候就无脑`unref`
+例如：
 
 ```typescript
-import { ref, unref } from 'vue'
+import { unref } from 'vue'
+import type { Ref } from 'vue'
 
-function myTool(whatEverThisIs: any) {
-  return unref(whatEverThisIs)
+function myTool<T>(value: T | Ref<T>): T {
+  return unref(value)
 }
 ```
 
-# 使用`MaybeRef`类型简化开发
+## 用 `MaybeRef` 接受动态参数
+
+Vue 导出 `MaybeRef<T>` 类型，表示普通值或 ref。把 `unref()` 放在 `computed()` 的 getter 中，可以在参数是 ref 时跟踪变化：
 
 ```typescript
-type MaybeRef<T> = T | Ref<T>
+import { computed, unref } from 'vue'
+import type { MaybeRef } from 'vue'
 
-export function useTimeAgo(
-  time: MaybeRef<Date | number | string>,
-) {
+export function useTimeAgo(time: MaybeRef<Date | number | string>) {
   return computed(() => someFormatting(unref(time)))
 }
 ```
 
-## 将 `ref` 绑定一个已有的 `ref`
+## 把 ref 传给 `ref()`
 
-```typescript
-import { ref, computed } from 'vue'
-import { useTitle } from '@vueuse/core'
-
-const name = ref('Hello')
-const title = computed(() => {
-  return `${name.value} my friend`
-})
-
-// 这时绑定
-useTitle(title) // Hello my friend
-
-name.value = `hi` // hi my friend
-```
-
-## 如果重复使用已有的`ref`会发生什么呢?
-
-它会原样返回
+如果参数本身已经是 ref，`ref()` 会返回同一个 ref：
 
 ```vue
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref } from 'vue'
 
 const name = ref('zhangsan')
-// 这时 如果使用下面的操作, 会发生什么呢?
 const anotherName = ref(name)
 
 name === anotherName // true
-
 </script>
 ```
 
-## 使用由 `ref` 和 `reactive` 组成的对象
+## 把 computed ref 交给组合式函数
+
+组合式函数可以接收 computed ref，并在其值变化时继续读取最新值。例如 VueUse 的 `useTitle` 接受 ref：
+
+```typescript
+import { computed, ref } from 'vue'
+import { useTitle } from '@vueuse/core'
+
+const name = ref('Hello')
+const title = computed(() => `${name.value} my friend`)
+
+useTitle(title)
+name.value = 'hi' // 页面标题随 computed 值更新
+```
+
+## 组合式函数返回 ref
+
+组合式函数可以返回多个 ref。解构这些 ref 不会丢失响应性；也可以把它们放入深层 `reactive` 对象，让属性访问自动解包：
 
 ```vue
 <script setup>
-import { ref, reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 function useMouse() {
   return {
-      x: ref(0),
-      y: ref(0)
-    }
+    x: ref(0),
+    y: ref(0),
+  }
 }
-// 可以单独使用 x 或 y
-const { x, y } = useMouse()
-// 也可以使用 reactive
 
-const mouse = reactive(useMouse())
+const position = useMouse()
+const { x, y } = position
+const mouse = reactive(position)
 
-// 这时这两种都可以使用, 也可以保留响应式
-// 防止ES6 解构造成的响应式丢失
-mouse.x === x.value
+mouse.x === x.value // true
 </script>
-
 ```
 
-## 接收`ref` 作为函数参数
+## 接收 ref 作为函数参数
 
-通常实现的函数:
+普通函数接收数字时只计算一次：
 
 ```typescript
 function add(a: number, b: number) {
@@ -164,25 +157,21 @@ function add(a: number, b: number) {
 }
 ```
 
-结果不会触发响应式更新
-
-
-
-在 `Vue` 中可以接收 `ref` 类型, 返回一个响应式结果
+要让结果随输入变化，可以接收 ref 并返回 `computed`：
 
 ```typescript
-function add(a: Ref<number>, b: Ref<number>) {
+import { computed, ref } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
+
+function add(a: Ref<number>, b: Ref<number>): ComputedRef<number> {
   return computed(() => a.value + b.value)
 }
-```
 
-当 `a` 或 `b` 的数值发生变化时, 会自动触发响应式更新
-
-```javascript
 const a = ref(1)
 const b = ref(2)
+const c = add(a, b)
 
-let c = add(a, b)
+a.value = 3 // c.value 现在是 5
 ```
 
-这时的 `c` 已经不在单纯的是一个固定的值, 而是一个响应式的表达式了
+当 `a` 或 `b` 的值变化时，computed 会重新计算。读取 `c.value` 或在模板中使用 `c` 时会得到最新结果。

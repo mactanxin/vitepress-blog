@@ -1,14 +1,10 @@
-# The newer the better
+# Vue 3.3 的 TypeScript 改进
 
+Vue 3.3 聚焦 `<script setup>` 与 TypeScript 的开发体验。本文记录 3.3 引入的语法，并标出后来发生变化的部分。
 
+## 在 `defineProps` 中使用导入类型
 
-## Better DX in TypeScript
-
-
-
-### Imported types in `<script setup>`
-
-
+从 Vue 3.3 起，`defineProps` 的类型参数可以引用导入类型，也支持部分复杂类型：
 
 ```typescript
 // types.ts
@@ -17,59 +13,45 @@ export type BaseProps = {
 }
 ```
 
-
-
-现在在 `v3.3` 中 ,可以 *引入且组合类型*
-
 ```vue
 <script setup lang="ts">
-  import type { BaseProps } from './types'
-  //    👇已经自动解构,             👇🏻简单组合式类型 
-  const { msg, baseId } = defineProps<BaseProps & { msg: string }>()
+import type { BaseProps } from './types'
+
+defineProps<BaseProps & { msg: string }>()
 </script>
 ```
 
+类型到运行时 props 的转换依赖 AST 分析。需要完整类型检查的条件类型等复杂类型不能用于整个 props 对象；它们可以用于单个 prop 的类型。
 
+## 泛型组件
 
-### Generics component
-
-在 `<script setup>` 中新增了 一个新的attribute: `generic`
-
-
+Vue 3.3 起可以用 `<script setup>` 的 `generic` 属性声明泛型参数：
 
 ```vue
 <script setup lang="ts" generic="T">
-  defineProps<{
-    items: T[]
-    seleted: T
-  }>()
+defineProps<{
+  items: T[]
+  selected: T
+}>()
 </script>
 ```
 
-
-
-以及多个参数和继承
-
-
+`generic` 的内容遵循 TypeScript 泛型参数语法，可以声明多个参数、约束和默认类型：
 
 ```vue
 <script setup lang="ts" generic="T extends string | number, U extends Item">
-  import type { Item } from './dummy-types'
-  
-  defineProps<{
-    id: T
-    list: U[]
-  }>()
+import type { Item } from './types'
+
+defineProps<{
+  id: T
+  list: U[]
+}>()
 </script>
 ```
 
+## 更简洁的 `defineEmits` 类型
 
-
-### 更好的 `defineEmits`
-
-`3.3` 之前的 `defineEmits` 也还行, 但是新版中更直观了
-
-
+Vue 3.3 支持用具名元组声明事件参数。旧的调用签名写法仍然可用：
 
 ```vue
 <script setup lang="ts">
@@ -80,37 +62,29 @@ const emit = defineEmits<{
 </script>
 ```
 
+## 为插槽声明类型
 
-
-
-
-### 具有类型的 `slots` 来啦
-
-
-
-现在的 `defineSlots` 可以声明类型了
-
-
+Vue 3.3 起，`defineSlots` 可以为插槽名称和插槽 props 提供类型提示。它只接受类型参数，不接收运行时参数；返回类型目前不参与检查：
 
 ```vue
 <script setup lang="ts">
 defineSlots<{
   default?: (props: { msg: string }) => any
-  item?: (props: {id: number}) => any
+  item?: (props: { id: number }) => any
 }>()
 </script>
 ```
 
+## props 解构的版本边界
 
-
-### 带有响应式的对象结构
+原文把下面的写法描述成 Vue 3.3 默认支持，这是不准确的。3.3 曾提供实验性响应式 props 解构，需要在编译器配置中显式启用；Vue 3.5 起才默认启用。Vue 3.4 及更早版本默认解构出的变量不是响应式的。
 
 ```vue
 <script setup lang="ts">
-
-  const { msg = 'hello' } = defineProps<{
-    msg: string
-  }>()
+const { msg = 'hello' } = defineProps<{
+  msg?: string
+}>()
 </script>
 ```
 
+若项目使用 Vue 3.4 或更早版本并未启用实验选项，应保留 `props.msg` 访问，或用 `withDefaults(defineProps<Props>(), defaults)` 声明默认值。即使在 3.5+，把解构出的 prop 传给 watcher 或组合式函数时，也要用 getter 保留响应性，例如 `watch(() => msg, callback)`。

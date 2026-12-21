@@ -1,33 +1,55 @@
-# 使用 useFetch 建立数据的连接
+# 在 Vue 项目中使用 Fetch
 
-> 抛弃axios, 拥抱fetch
+浏览器提供全局 `fetch()`，Vue 核心本身没有名为 `useFetch` 的 API。Nuxt 和 VueUse 等库提供了各自的 `useFetch` 组合式函数；本文讨论的是原生 Fetch API。
 
-在实际开发中, 我们可以使用 `useFetch` 来替代`axios`,
+`fetch()` 不需要额外安装依赖，适合直接发送请求。Axios 则提供拦截器、自动 JSON 转换、请求取消等封装能力。两者的选择取决于项目是否需要这些能力；`fetch` 并不总是更简洁，也不一定能直接替换项目中的 Axios 封装。
 
-1. 原生的 API
+## 检查 HTTP 状态
 
-`fetch` 是浏览器原生的 API，而不需要额外引入第三方库。 这意味着你不需要安装和引入额外的库，只需要使用浏览器 API 即可发送异步请求。 `fetch` 还包含在浏览器的全局对象中，你不需要在每个文件中引入它。
+`fetch()` 返回 Promise。网络错误或请求无法完成时 Promise 会拒绝；服务器返回 `404` 或 `500` 时，Promise 仍会兑现为 `Response`。读取响应体前要检查 `response.ok`，并选择对应的解析方法：
 
-相对地，`axios` 是一个独立的第三方库，需要使用 `npm` 包管理工具安装，并引入它的库。这意味着你需要在代码中引入 `axios` 的库并在每一个使用的文件中进行配置。
+```typescript
+async function getData() {
+  const response = await fetch('https://example.com/data.json')
 
-2. 更优雅的语法
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
 
-使用 `fetch` 发送 `HTTP` 请求时，可以使用链式调用 `then` 操作符来获取响应的数据，这种方式相对于 `axios` 更加简洁和优雅。例如：
-
-```javascript
-fetch('https://example.com/data.json')
-  .then(response => response.json())
-  .then(data => console.log(data))
-  .catch(error => console.error(error));
+  return response.json()
+}
 ```
 
-这个代码块会在浏览器中发起一个 `HTTP` `GET` 请求，并在获取到响应后将其转换为 `JSON` 格式。`then` 和 `catch` 方法可以直接在网络响应中进行链式调用，而不需要经过额外的转换。
+`response.json()` 本身也是异步操作。无效 JSON 会导致它返回的 Promise 拒绝，因此调用方仍需处理解析错误。
 
-与之相对地，使用 `axios` 时则需要使用 `.then(data => console.log(data.data))` 这种方式来访问响应数据的主体。而且链式调用的语法在 `fetch` 中更加方便和直观。
+## 在组件中使用
 
-3. 更高的容错性
+Vue 组件可以在事件处理函数或组合式函数中调用 `fetch()`，再把结果写入响应式状态。下面只展示基本流程；生产代码还应按页面需求处理加载状态、错误状态、请求竞态和组件卸载后的更新：
 
-使用 `fetch` 发送 `HTTP` 请求能够更好地处理和处理错误。`fetch` 并不会在一些情况下自动抛出任何错误，相反，它会将接收到的响应对象解析为成功的 `Promise`。这允许你更好地控制错误处理和流程，你可以根据响应的状态来编写更具有容错性的代码。
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
 
-相反地，如果使用 `axios`，对于某些情况下的错误，如网络故障或服务器错误，它会抛出错误。虽然这看起来是一种便利的做法，但它与处理错误的优雅方法相比，会使代码变得更加复杂。
+type User = { id: number, name: string }
 
+const users = ref<User[]>([])
+const error = ref<Error | null>(null)
+
+async function loadUsers() {
+  error.value = null
+
+  try {
+    const response = await fetch('/api/users')
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`)
+    }
+
+    users.value = await response.json() as User[]
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause : new Error(String(cause))
+  }
+}
+</script>
+```
+
+这里的 `fetch()` 是 Web API，不是 Vue 响应式 API。若希望复用请求状态和取消逻辑，可以选择已有的组合式函数库，或按项目约定封装自己的请求函数。

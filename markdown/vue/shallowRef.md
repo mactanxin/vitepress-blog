@@ -1,48 +1,29 @@
-# 使用shallowRef减少不必要的更新
+# 使用 `shallowRef`
 
-作为 `ref` 的浅层作用形式, 与`ref` 不同, shallowRef 不会深层递归地转为响应式.
-只有只管的对  `.value` 进行更新, 才会触发更新.
+`shallowRef()` 是 `ref()` 的浅层版本。它不会把内部对象转换成深层响应式对象，只有 `.value` 的读写会被追踪。
 
 ```vue
 <script setup>
 import { shallowRef } from 'vue'
-const state = shallowRef({count : 1})
 
-// no deep reactivity
-// better performance
-state.value.count = 2; //不会触发更改
+const state = shallowRef({ count: 1 })
 
-state.value = { count : 2 } // 会触发
+state.value.count = 2 // 不会触发依赖更新
+state.value = { count: 2 } // 会触发依赖更新
 </script>
 ```
 
-
-
-同理, 可以使用 `shallowRef` 创建一个 `signal`
-
-
+`shallowRef()` 适合大型不可变数据，以及接入外部状态系统。若确实要原地修改内部对象，可以在修改后调用 `triggerRef()`：
 
 ```vue
 <script setup>
-  import { shallowRef, triggerRef } from 'vue'
-  
-  export const createSignal(value, options) {
-    // create a reactive reference of value
-    const r = shallowRef(value)
-    
-    // getter
-    const get = () => r.value
-    
-    // setter takes any value in
-    const set = (v) => {
-      // if setter is a function, evoke the function
-      // otherwise set value
-      r.value = typeof v === 'function' ? v(r.value) : v
-      if (options.equals === false) triggerRef(r)
-    }
-    
-    return [get, set]
-  }
+import { shallowRef, triggerRef } from 'vue'
+
+const state = shallowRef({ count: 1 })
+
+state.value.count++
+triggerRef(state) // 手动通知依赖 state 的 effect
 </script>
 ```
 
+`shallowRef()` 可以作为构建自定义状态工具的基础，但它本身不是 Vue 提供的 signal API。自定义 setter 还需要定义函数更新、相等性判断和通知规则；没有这些需求时，直接使用 `shallowRef()` 更清楚。
