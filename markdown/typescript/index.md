@@ -6,6 +6,6 @@
 
 [TypeScript 每日练习](./daily-practise.md)
 
-[Introducing using in TypeScript 5.2](./using-keyword.md)
+[Resource cleanup with TypeScript 5.2 `using`](./using-keyword.md)
 
 [TypeScript 体操与工具类型练习](./TS-Challenge.md)
