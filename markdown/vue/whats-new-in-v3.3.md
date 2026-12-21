@@ -49,6 +49,43 @@ defineProps<{
 </script>
 ```
 
+`generic` 声明的是 TypeScript 类型参数。它只参与编译期检查，不会在运行时检查 prop 的实际值。
+
+使用组件时，类型工具通常会根据传入的 props 推断泛型参数：
+
+```vue
+<script setup lang="ts">
+import GenericSelect from './GenericSelect.vue'
+
+type User = { id: number, name: string }
+const users: User[] = []
+const selectedUser: User = { id: 1, name: 'Ada' }
+</script>
+
+<template>
+  <GenericSelect :items="users" :selected="selectedUser" />
+</template>
+```
+
+若类型无法从 props 推断，可以用 `@vue-generic` 注释显式指定类型。该注释供 Vue 的类型工具读取，不会生成运行时代码：
+
+```vue
+<script setup lang="ts">
+import GenericSelect from './GenericSelect.vue'
+
+type User = { id: number, name: string }
+const users: User[] = []
+const selectedUser: User = { id: 1, name: 'Ada' }
+</script>
+
+<template>
+  <!-- @vue-generic {User} -->
+  <GenericSelect :items="users" :selected="selectedUser" />
+</template>
+```
+
+泛型组件的模板引用也有特别的类型限制：`InstanceType<typeof GenericSelect>` 不适用。需要通过 `vue-component-type-helpers` 的 `ComponentExposed<typeof GenericSelect>` 获取暴露类型。更多例子见 Vue 官方文档的 [`<script setup>` Generics](https://vuejs.org/api/sfc-script-setup.html#generics) 章节。
+
 ## 更简洁的 `defineEmits` 类型
 
 Vue 3.3 支持用具名元组声明事件参数。旧的调用签名写法仍然可用：
