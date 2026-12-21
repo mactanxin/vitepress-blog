@@ -1,11 +1,11 @@
 # TypeScript 从入门到放弃 😉
 
-> Updated on 2024/10
-
 [实战中总结的TS小技巧 Part 1](./TS-in-reallife.md)
 
-[Advanced TS P1](./Advanced-TypeScript-Exercises.md)
+[Advanced TypeScript: infer and generics](./Advanced-TypeScript-Exercises.md)
+
+[TypeScript 每日练习](./daily-practise.md)
 
 [Introducing using in TypeScript 5.2](./using-keyword.md)
 
-[TypeScript 体操](./TS-Challenge.md)
+[TypeScript 体操与工具类型练习](./TS-Challenge.md)

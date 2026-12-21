@@ -1,247 +1,84 @@
-# 一些在实战中总结的TS小技巧
+# 实战中的 TypeScript 技巧
 
-1. 使用TS帮助获取对象的值
+## 从对象集合推导字面量联合类型
 
-  在定义页面路由时, 可能会遇到这种情况:
+路由表的值包含 `fullPath` 字段。可以从这些值的联合类型中提取 `fullPath`，用于菜单项的 `to` 字段：
 
-  ```typescript
-  interface FileRoutesByPath {
-    "/": {
-      id: "/";
-      path: "/";
-      fullPath: "/";
-    };
-    "/about": {
-      id: "/about";
-      path: "/about";
-      fullPath: "/about";
-    };
-  }
-  ```
-
-  路由的数据是这种数据类型, 但是我们在页面上会更改数据结构, 使用其中的部分内容, 例如:
-
-  ```js
-  {
-    title: '/about',
-    to: '/about'
-  }
-  ```
-
-  此时我只想要根据前面的 `fullPath` 字段的值赋给 `to` 字段, 使用TS可以推导这个字段的值
-
-  ```typescript
-  type Menu<T> = T[keyof T] extends {fullPath: infer U} ? {
-    title: string
-    to: U
-  }[] : never	
-  
-  
-  const menuT: MenuT<FileRoutesByPath> = [
-    {
-      title: '/',
-      to: '/'
-    },
-    {
-      title: '/about',
-      to: '' // <- 此时的to字段, 在编辑器里就会自动提示出所有fullPath的值
-    }
-  ]
-  ```
-
-  
-
-2. Union type 绑定关系
-  通过使用 `Union` 类型来绑定关系,
-  例如:
-  在开发中,
-  遇到某些需要根据同级别其他属性的类型来绑定属性类型时,
 ```typescript
-type Person = {
-    name: string;
-    age: number;
-    gender: 'male' | 'female';
+interface FileRoutesByPath {
+  '/': { id: '/', fullPath: '/' }
+  '/about': { id: '/about', fullPath: '/about' }
 }
+
+type Menu<T> = T[keyof T] extends { fullPath: infer Path }
+  ? { title: string, to: Path }[]
+  : never
+
+const menu: Menu<FileRoutesByPath> = [
+  { title: 'Home', to: '/' },
+  { title: 'About', to: '/about' },
+]
 ```
 
-这时如果 `gener` 是 `male` 的话, 需要新增一个 `strength` 属性,
-如果是 `female` 的话, 需要一个 `makeup` 属性
-如果用 `?` 来表示这个属性是可选的, 就会在开发中发现两个属性都可以被编辑器提示
+这里的 `to` 只能取路由表中 `fullPath` 的值。原示例把类型名写成未定义的 `MenuT`，并将 `to` 写成空字符串；两处都已修正。
 
-这时就可以用`Union` type解决
+## 用判别联合绑定字段
+
+当一个字段决定另一组字段时，可以用判别联合表达互斥关系：
 
 ```typescript
 type Person = {
-    name: string;
-    age: number
-} & ({
-    gender: 'male'
-    strength: number
-} | {
-    gener: 'female'
-    makeup: string
-})
+  name: string
+  age: number
+} & (
+  | { gender: 'male', strength: number }
+  | { gender: 'female', makeup: string }
+)
 
-```
-
-需要注意的是, 这个技巧TS中的工具类型例如: `Omit`, `Pick`等不起作用
-需要自己实现一个:
-
-```typescript
-type UnionOmit<T, K extends string | number | symbol> = 
-    T extends unknown 
-    ? Omit<T, K> 
-    : never
-```
-
-
-## `as const`
-
-通常使用一个 `const` 定义常量之后,
-我们希望使用这个常量对象来获取他的值
-
-例如: 
-
-```typescript
-const routes = {
-    home: '/',
-    about: '/'
-}
-
-const goToRoute = (route: "/" | "/about") => {};
-
-```
-
-但是这是当我们想要使用 `goToRoute(routes.admin)` 时, 就会报错,
-因为 `routes.admin` 的类型是 `string`.
-
-### 为什么会这样呢?
-
-因为 `routes` 是一个 `const` , 但是 `routes.admin` 是可以修改.  
-
-
-可以使用
-
-```typescript
-const goToRoute = (route: "/" | "/about") => {};
-```
-
-### 解决方式
-就是使用 `as const`
-
-```typescript
-const routes = {
-    home: '/',
-    about: '/'
-} as const
-```
-
-这样就可以使用 `goToRoute(routes.admin)` 了
-
-
-
-### Object.freeze?
-
-用 `Object.freeze`呢?
-
-
-
-```typescript
-const routes = Object.freeze({
-    home: '/',
-    about: '/'
-})
-```
-
-
-
-针对单层对象可以, 但是`Object.freeze`不会处理深层的属性, 例如:
-
-
-
-```typescript
-const routes = Object.freeze({
-    home: '/',
-    about: '/',
-    deep: {
-      name: '/deep'
-    }
-})
-
-// 这一行不会报错
-routes.deep.name = '/hello'
-```
-
-
-
-### 获取 const 的值
-
-```typescript
-const routes = {
-    home: '/',
-    about: '/about',
-    user: '/user'
-} as const	
-```
-
-
-
-
-
-这时可以定义一个:
-
-
-
-```typescript
-type TypeOfRoutes = typeof routes;
-```
-
-此时 `TypeOfRoutes`的值就是变成了:
-
-
-
-```typescript
-const routes = {
-    home: '/',
-    about: '/about',
-    user: '/user'
-} as const
-
-type TypeOfRoutes = typeof routes;
-
-type Routes = (typeof routes)[keyof typeof routes]
-
-/* _____________ Further Steps _____________ */
-/*
-  > Share your solutions: https://tsch.js.org/1367/answer
-  > View solutions: https://tsch.js.org/1367/solutions
-  > More Challenges: https://tsch.js.org
-*/
-
-type TypeOfRoutes = {
-    readonly home: "/";
-    readonly about: "/about";
-    readonly user: "/user";
+const person: Person = {
+  name: 'Alex',
+  age: 20,
+  gender: 'female',
+  makeup: 'natural',
 }
 ```
 
+联合成员里的判别字段必须一致拼写。原示例把 `gender` 拼成 `gener`，所以无法正确依赖该字段收窄类型。
 
-
-再从 `TypeOfRoutes`中提取实际的`value`
-
-
+标准 `Omit` 对联合类型会先处理联合类型共有的键。若要分别对联合成员应用 `Omit`，可以使用分布式条件类型：
 
 ```typescript
-type Routes = (typeof routes)[keyof typeof routes]
+type DistributiveOmit<T, K extends PropertyKey> =
+  T extends unknown ? Omit<T, K> : never
 ```
 
+## 用 `as const` 保留字面量类型
 
-
-那么 `Routes`就变成了 ` "/" | "/about" | "/user"`, 就可以直接使用这个type了
-
-
+对象变量即使使用 `const` 声明，其可变属性通常仍会被推断为 `string`。`as const` 会让字面量保持精确类型，并把属性标记为只读：
 
 ```typescript
-const goToRoute = (route: Route) => {}```
+const routes = {
+  home: '/',
+  about: '/about',
+} as const
+
+type Route = (typeof routes)[keyof typeof routes]
+// '/' | '/about'
+
+function goToRoute(route: Route) {}
+
+goToRoute(routes.home)
+goToRoute('/about')
+// @ts-expect-error 不是 routes 中的路径
+goToRoute('/admin')
 ```
 
+`as const` 只影响 TypeScript 类型，不会在运行时冻结对象。`Object.freeze()` 会在运行时浅层冻结对象，也会返回浅层只读类型；嵌套对象仍可变：
+
+```typescript
+const routes = Object.freeze({
+  deep: { name: '/deep' },
+})
+
+routes.deep.name = '/hello' // 允许：deep 对象没有被冻结
+```

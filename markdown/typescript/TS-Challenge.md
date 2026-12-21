@@ -29,7 +29,7 @@
 11. 实现 `Tuple` 转 对象
 
     ```typescript
-    type TupleToObject<T extends readonly (string|number)[]> {
+    type TupleToObject<T extends readonly (string | number)[]> = {
       [P in T[number]]: P
     }
     ```
@@ -39,7 +39,7 @@
 14. 第一个元素
 
     ```typescript
-    type First<T extends any[]> = T extends [] ? never : T[0]
+    type First<T extends readonly unknown[]> = T extends readonly [infer Head, ...unknown[]] ? Head : never
     ```
 
     
@@ -64,7 +64,7 @@
 268. 实现 `if`
 
      ```typescript
-     type If<C, T, F> = C extends true ? T : F
+     type If<C extends boolean, T, F> = [C] extends [true] ? T : F
      ```
 
      
@@ -90,12 +90,12 @@
 898. 实现`Includes`
 
      ```typescript
-     type Includes<Value extends any[], Item> =
-     	Equals<Value[0], Item> extends true
-     		? true
-     		: Value extends [Value[0], ...infer rest]
-     			? Includes<rest, Item>
-     			: false;
+     type Includes<Value extends readonly unknown[], Item> =
+       Value extends readonly [infer Head, ...infer Rest]
+         ? Equals<Head, Item> extends true
+           ? true
+           : Includes<Rest, Item>
+         : false
      ```
 
      
@@ -138,7 +138,7 @@
 
       ```typescript
       // type MyParameters<T extends (...args: any[]) => any> = any
-      type MyParameters<T extends (...args: any[]) => any> = T extends (...any: infer S) => any ? S : any 
+      type MyParameters<T extends (...args: any[]) => any> = T extends (...args: infer S) => any ? S : never
       
       /* _____________ 测试用例 _____________ */
       import type { Equal, Expect } from '@type-challenges/utils'
@@ -161,7 +161,7 @@
 2. 获取函数返回类型
 
    ```typescript
-   type MyReturnType<T extends Function> = T extends (...args: any) => infer R ? R : never
+   type MyReturnType<T extends (...args: any[]) => any> = T extends (...args: any[]) => infer R ? R : never
    
    /* _____________ 测试用例 _____________ */
    import type { Equal, Expect } from '@type-challenges/utils'
@@ -271,7 +271,7 @@
 10. 实现元祖转集合
 
     ```typescript
-    type TupleToUnion<T extends any[]> = T[number]
+    type TupleToUnion<T extends readonly unknown[]> = T[number]
     
     /* _____________ 测试用例 _____________ */
     import type { Equal, Expect } from '@type-challenges/utils'
@@ -287,7 +287,7 @@
 15. 最后一个元素
 
     ```typescript
-    type Last<T extends any[]> = [never, ...T][T['length']]
+    type Last<T extends readonly unknown[]> = T extends readonly [...unknown[], infer Tail] ? Tail : never
     
     /* _____________ 测试用例 _____________ */
     import type { Equal, Expect } from '@type-challenges/utils'
@@ -304,7 +304,7 @@
 16. 实现`Pop`
 
     ```typescript
-    type Pop<T extends any[]> = T extends [...infer U, any] ? U : never
+    type Pop<T extends readonly unknown[]> = T extends readonly [...infer Rest, unknown] ? Rest : []
     
     /* _____________ 测试用例 _____________ */
     import type { Equal, Expect } from '@type-challenges/utils'
@@ -316,19 +316,17 @@
     ]
     ```
 
-    一些举一反三
+    相关的元组变换
 
     ```typescript
-    type Push<T extends unknown[], U> = [...T, U]
-    type Shift<T extends unknown[]> = T extends [unknown, ...infer U] ? U : never
-    type Unshift<T extends unknown[], U> = [U, ...T]
+    type Shift<T extends readonly unknown[]> = T extends readonly [unknown, ...infer Rest] ? Rest : []
     ```
 
 20. 实现`Promise.all`
 
     ```typescript
-    declare function PromiseAll<T extends any[]>(values: readonly [...T]): Promise<{
-      [key in keyof T]: Awaited<T[key]>
+    declare function PromiseAll<T extends readonly unknown[]>(values: T): Promise<{
+      -readonly [Key in keyof T]: Awaited<T[Key]>
     }>
     
     /* _____________ 测试用例 _____________ */
@@ -373,11 +371,13 @@
 
      
 
-108. 实现`TrimRight`
+108. 实现 `Trim`
 
      ```typescript
      type WhiteSpace = ' ' | '\n' | '\t'
-     type Trim<S> = S extends `${WhiteSpace}${infer T}`|`${infer T}${WhiteSpace}`? Trim<T>:S
+     type TrimLeft<S extends string> = S extends `${WhiteSpace}${infer Rest}` ? TrimLeft<Rest> : S
+     type TrimRight<S extends string> = S extends `${infer Rest}${WhiteSpace}` ? TrimRight<Rest> : S
+     type Trim<S extends string> = TrimLeft<TrimRight<S>>
      
      /* _____________ 测试用例 _____________ */
      import type { Equal, Expect } from '@type-challenges/utils'
@@ -467,7 +467,12 @@
 117.  `ReplaceAll`
 
      ```typescript
-     type ReplaceAll<S extends string, From extends string, To extends string> = From extends '' ? S : S extends `${infer R}${From}${infer Q}` ? `${ReplaceAll<R, From, To>}${To}${ReplaceAll<Q, From, To>}` : S;11
+     type ReplaceAll<S extends string, From extends string, To extends string> =
+       From extends ''
+         ? S
+         : S extends `${infer Head}${From}${infer Tail}`
+           ? `${Head}${To}${ReplaceAll<Tail, From, To>}`
+           : S
      
      /* _____________ 测试用例 _____________ */
      import type { Equal, Expect } from '@type-challenges/utils'
@@ -492,7 +497,7 @@
 1042. `IsNever`
 
       ```typescript
-      type IsNever<T> = Equal<T, never>
+      type IsNever<T> = [T] extends [never] ? true : false
       
       /* _____________ Test Cases _____________ */
       import type { Equal, Expect } from '@type-challenges/utils'
@@ -513,7 +518,7 @@
 223. `IsAny`
 
      ```typescript
-     type IsAny<T> = Equal<T, any>
+     type IsAny<T> = 0 extends (1 & T) ? true : false
      /* _____________ Test Cases _____________ */
      import type { Equal, Expect } from '@type-challenges/utils'
      
@@ -523,7 +528,7 @@
        Expect<Equal<IsAny<undefined>, false>>,
        Expect<Equal<IsAny<unknown>, false>>,
        Expect<Equal<IsAny<never>, false>>,
-       E
+       Expect<Equal<IsAny<string>, false>>,
      ```
 
 
